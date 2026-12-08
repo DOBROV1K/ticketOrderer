@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package ticket.v1;
+
+option go_package = "ticketOrderer/internal/pb/ticket_api";
+
+import "google/api/annotations.proto";
+import "google/api/httpbody.proto";
+
+service TicketService {
+  // Посмотреть свои билеты.
+  rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse) {
+    option (google.api.http) = { get: "/tickets/my" response_body: "tickets" };
+  }
+  // Скачать QR-код билета в PNG.
+  rpc GetQR(GetQRRequest) returns (google.api.HttpBody) {
+    option (google.api.http) = { get: "/tickets/{id}/qr" };
+  }
+  // Проверить QR-код и отметить проход.
+  rpc Verify(VerifyRequest) returns (Ticket) {
+    option (google.api.http) = { post: "/tickets/verify" body: "*" };
+  }
+}
+
+message ListTicketsRequest {}
+
+message ListTicketsResponse {
+  repeated Ticket tickets = 1;
+}
+
+message GetQRRequest {
+  string id = 1;
+}
+
+message VerifyRequest {
+  int64 event_id = 1;
+  string qr_uuid = 2;
+}
+
+message Ticket {
+  string id = 1;
+  int64 order_id = 2;
+  int64 user_id = 3;
+  int64 event_id = 4;
+  int64 seat_id = 5;
+  string qr_uuid = 6;
+  optional string used_at = 7;
+}

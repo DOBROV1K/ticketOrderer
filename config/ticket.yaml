@@ -1,0 +1,10 @@
+http_addr: "127.0.0.1:8082"
+kafka_broker: "127.0.0.1:59092"
+
+database:
+  host: "127.0.0.1"
+  port: 55432
+  username: "catalog"
+  password: "catalog"
+  name: "ticket"
+  ssl_mode: "disable"

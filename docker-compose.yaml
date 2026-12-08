@@ -1,0 +1,144 @@
+x-app: &app
+  image: ticketorderer:local
+  build: .
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: catalog
+      POSTGRES_DB: catalog
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U catalog -d catalog"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  db-init:
+    image: postgres:15-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: catalog
+      PGPASSWORD: catalog
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./scripts/create-databases.sh:/create-databases.sh:ro
+    command: ["sh", "/create-databases.sh"]
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-59092}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-59092}:19092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 5s
+      timeout: 10s
+      retries: 15
+
+  kafka-init:
+    image: apache/kafka:4.1.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command: ["--bootstrap-server", "kafka:9092", "--create", "--if-not-exists", "--topic", "order_events", "--partitions", "3", "--replication-factor", "1"]
+
+  catalog:
+    <<: *app
+    command: ["catalog"]
+    ports:
+      - "127.0.0.1:${CATALOG_PORT:-8080}:8080"
+      - "127.0.0.1:${CATALOG_GRPC_PORT:-50051}:50051"
+    environment:
+      HTTP_ADDR: ":8080"
+      GRPC_ADDR: ":50051"
+      REDIS_ADDR: redis:6379
+      DATABASE_URL: postgres://catalog:catalog@postgres:5432/catalog?sslmode=disable
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  booking:
+    <<: *app
+    command: ["booking"]
+    ports:
+      - "127.0.0.1:${BOOKING_PORT:-8081}:8081"
+    environment:
+      HTTP_ADDR: ":8081"
+      CATALOG_GRPC_ADDR: catalog:50051
+      KAFKA_BROKER: kafka:9092
+      DATABASE_URL: postgres://catalog:catalog@postgres:5432/booking?sslmode=disable
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      catalog:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+
+  ticket:
+    <<: *app
+    command: ["ticket"]
+    ports:
+      - "127.0.0.1:${TICKET_PORT:-8082}:8082"
+    environment:
+      HTTP_ADDR: ":8082"
+      KAFKA_BROKER: kafka:9092
+      DATABASE_URL: postgres://catalog:catalog@postgres:5432/ticket?sslmode=disable
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+
+  swagger:
+    image: swaggerapi/swagger-ui:v5.32.0
+    environment:
+      SWAGGER_JSON_URL: /swagger.json
+      VALIDATOR_URL: none
+    ports:
+      - "127.0.0.1:${SWAGGER_PORT:-8083}:8080"
+    volumes:
+      - ./api/swagger/swagger.json:/usr/share/nginx/html/swagger.json:ro
+      - ./api/swagger/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      catalog:
+        condition: service_started
+      booking:
+        condition: service_started
+      ticket:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  kafka_data:

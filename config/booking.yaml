@@ -1,0 +1,12 @@
+http_addr: "127.0.0.1:8081"
+catalog_grpc_addr: "127.0.0.1:50051"
+kafka_broker: "127.0.0.1:59092"
+booking_ttl_seconds: 900
+
+database:
+  host: "127.0.0.1"
+  port: 55432
+  username: "catalog"
+  password: "catalog"
+  name: "booking"
+  ssl_mode: "disable"

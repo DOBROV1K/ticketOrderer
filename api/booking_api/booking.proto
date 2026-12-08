@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package booking.v1;
+
+option go_package = "ticketOrderer/internal/pb/booking_api";
+
+import "google/api/annotations.proto";
+
+service BookingService {
+  // Проверить доступность мест.
+  rpc Availability(AvailabilityRequest) returns (AvailabilityResponse) {
+    option (google.api.http) = { get: "/events/{id}/availability" response_body: "seats" };
+  }
+  // Забронировать место.
+  rpc Reserve(ReserveRequest) returns (Order) {
+    option (google.api.http) = { post: "/orders" body: "*" };
+  }
+  // Посмотреть свой заказ.
+  rpc GetOrder(OrderRequest) returns (Order) {
+    option (google.api.http) = { get: "/orders/{id}" };
+  }
+  // Оплатить заказ.
+  rpc Pay(OrderRequest) returns (Order) {
+    option (google.api.http) = { post: "/orders/{id}/pay" };
+  }
+}
+
+message AvailabilityRequest {
+  int64 id = 1;
+}
+
+message AvailabilityResponse {
+  repeated AvailableSeat seats = 1;
+}
+
+message AvailableSeat {
+  int64 id = 1;
+  string sector = 2;
+  int32 row_num = 3;
+  int32 seat_num = 4;
+  optional int64 price_kopecks = 5;
+  optional bool available = 6;
+}
+
+message ReserveRequest {
+  int64 event_id = 1;
+  int64 seat_id = 2;
+}
+
+message OrderRequest {
+  int64 id = 1;
+}
+
+message Order {
+  int64 id = 1;
+  int64 user_id = 2;
+  int64 event_id = 3;
+  int64 seat_id = 4;
+  optional int64 price_kopecks = 5;
+  string status = 6;
+  string expires_at = 7;
+}

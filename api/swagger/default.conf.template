@@ -1,0 +1,29 @@
+server {
+    listen 8080;
+    absolute_redirect off;
+    root /usr/share/nginx/html;
+    index index.html;
+    client_max_body_size 3m;
+
+    location /catalog/ {
+        proxy_pass http://catalog:8080/;
+        proxy_redirect /events/ /catalog/events/;
+    }
+
+    location /booking/ {
+        proxy_pass http://booking:8081/;
+        proxy_redirect /orders/ /booking/orders/;
+    }
+
+    location /ticket/ {
+        proxy_pass http://ticket:8082/;
+    }
+
+    location = /swagger.json {
+        add_header Cache-Control no-cache;
+    }
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

@@ -1,0 +1,11 @@
+grpc_addr: "127.0.0.1:50051"
+redis_addr: "127.0.0.1:56379"
+http_addr: "127.0.0.1:8080"
+
+database:
+  host: "127.0.0.1"
+  port: 55432
+  username: "catalog"
+  password: "catalog"
+  name: "catalog"
+  ssl_mode: "disable"

@@ -1,0 +1,4 @@
+.git
+.idea
+coverage.out
+*_test.go

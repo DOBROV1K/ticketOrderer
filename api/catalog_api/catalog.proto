@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package catalog.v1;
+
+option go_package = "ticketOrderer/internal/pb/catalog_api";
+
+import "google/api/annotations.proto";
+
+service CatalogService {
+  // Создать мероприятие с местами.
+  rpc CreateEvent(CreateEventRequest) returns (Event) {
+    option (google.api.http) = { post: "/events" body: "*" };
+  }
+  // Посмотреть список мероприятий.
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option (google.api.http) = { get: "/events" response_body: "events" };
+  }
+  // Посмотреть мероприятие и его места.
+  rpc GetEvent(GetEventRequest) returns (Event) {
+    option (google.api.http) = { get: "/events/{id}" };
+  }
+  // Получить места по ID мероприятия.
+  rpc ListSeats(ListSeatsRequest) returns (ListSeatsResponse) {
+    option (google.api.http) = { get: "/events/{event_id}/seats" };
+  }
+  // Получить одно место мероприятия.
+  rpc GetSeat(GetSeatRequest) returns (Seat) {
+    option (google.api.http) = { get: "/events/{event_id}/seats/{seat_id}" };
+  }
+}
+
+message CreateEventRequest {
+  string name = 1;
+  string event_date = 2;
+  repeated SeatInput seats = 3;
+}
+
+message SeatInput {
+  string sector = 1;
+  int32 row_num = 2;
+  int32 seat_num = 3;
+  optional int64 price_kopecks = 4;
+}
+
+message Event {
+  int64 id = 1;
+  string name = 2;
+  string event_date = 3;
+  repeated Seat seats = 4;
+}
+
+message EventSummary {
+  int64 id = 1;
+  string name = 2;
+  string event_date = 3;
+}
+
+message ListEventsRequest {}
+
+message ListEventsResponse {
+  repeated EventSummary events = 1;
+}
+
+message GetEventRequest {
+  int64 id = 1;
+}
+
+message ListSeatsRequest {
+  int64 event_id = 1;
+}
+
+message GetSeatRequest {
+  int64 event_id = 1;
+  int64 seat_id = 2;
+}
+
+message ListSeatsResponse {
+  repeated Seat seats = 1;
+}
+
+message Seat {
+  int64 id = 1;
+  string sector = 2;
+  int32 row_num = 3;
+  int32 seat_num = 4;
+  optional int64 price_kopecks = 5;
+}
